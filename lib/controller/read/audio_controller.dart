@@ -1,97 +1,101 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 class AudioNovelController extends ChangeNotifier {
-  // playing audio
+  AudioNovelController() {
+    _subscriptions = [
+      _player.onDurationChanged.listen((d) => _set(() => total = d)),
+      _player.onPositionChanged.listen((p) => _set(() => position = p)),
+      _player.onPlayerComplete.listen((_) => _set(() {
+            isPlaying = false;
+            position = Duration.zero;
+            _url = null;
+          })),
+    ];
+  }
 
-  bool _isPlay = false;
-  bool _linerPlayer = false;
-  bool _done = true;
+  final AudioPlayer _player = AudioPlayer();
+  late final List<StreamSubscription<void>> _subscriptions;
 
-// audio player
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  /// الملف المحمَّل حاليًا، وnull إن لم يُحمَّل شيء.
+  String? _url;
+  bool isPlaying = false;
+  bool isLoading = false;
+  bool hasError = false;
+  Duration position = Duration.zero;
+  Duration total = Duration.zero;
+  int _request = 0;
+  bool _disposed = false;
 
-// duration
-  Duration _currentDuration = Duration.zero;
-  Duration _totalDuration = Duration.zero;
-
-//play the song
-  @override
-  play(String url) async {
-    _isPlay = true;
-    _linerPlayer = true;
-    _done = false;
-    notifyListeners();
-    listenToDurtion();
-    await _audioPlayer.play(UrlSource(url));
-    _done = true;
+  void _set(VoidCallback change) {
+    if (_disposed) return;
+    change();
     notifyListeners();
   }
 
-//seek to a specific position in the current song
-  void seek(Duration position) async {
-    await _audioPlayer.seek(position);
-    notifyListeners();
-  }
+  Future<void> toggle(String url) async {
+    if (isLoading) return;
+    if (isPlaying) {
+      await _player.pause();
+      _set(() => isPlaying = false);
+      return;
+    }
+    if (_url == url) {
+      await _player.resume();
+      _set(() => isPlaying = true);
+      return;
+    }
 
-// listen to duration
-  void listenToDurtion() {
-    // listen to total duration
-    _audioPlayer.onDurationChanged.listen((newDuration) {
-      _totalDuration = newDuration;
-
-      notifyListeners();
+    final request = ++_request;
+    _set(() {
+      isLoading = true;
+      hasError = false;
     });
-    // listen to current duration
-    _audioPlayer.onPositionChanged.listen((newPosition) {
-      _currentDuration = newPosition;
-      notifyListeners();
-    });
-
-    // listen to complete
-    _audioPlayer.onPlayerComplete.listen((event) {});
-  }
-//dispase audio player
-
-  @override
-  pause() async {
     try {
-      await _audioPlayer.pause();
-      _isPlay = false;
-
-      notifyListeners();
+      await _player.play(UrlSource(url));
+      // خرج المستخدم من الصفحة أثناء التحميل.
+      if (request != _request) return await _player.stop();
+      _set(() {
+        _url = url;
+        isPlaying = true;
+        isLoading = false;
+      });
     } catch (e) {
-      print("error in pause read $e");
+      debugPrint('Audio: $e');
+      if (request != _request) return;
+      _set(() {
+        hasError = true;
+        isLoading = false;
+      });
     }
   }
 
-  @override
+  Future<void> seek(Duration to) => _player.seek(to);
+
   Future<void> stop() async {
+    _request++;
+    _url = null;
+    isPlaying = false;
+    isLoading = false;
+    hasError = false;
+    position = Duration.zero;
+    total = Duration.zero;
     try {
-      await _audioPlayer.stop();
-      _isPlay = false;
-      _linerPlayer = false;
-      _currentDuration = Duration.zero;
-      _totalDuration = Duration.zero;
-
-      notifyListeners();
+      await _player.stop();
     } catch (e) {
-      print("error in stop read $e");
+      debugPrint('Audio: $e');
     }
   }
 
-/////////////////////////////////////////////////////////////////////////////////////////////////////////
-  bool get isPlay => _isPlay;
-  bool get linerPlayer => _linerPlayer;
-  bool get done => _done;
-  Duration get currentDuration => _currentDuration;
-  Duration get totalDuration => _totalDuration;
-//////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// when back
-  clearData() {
-    _isPlay = false;
-    _linerPlayer = false;
-    _done = true;
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    _player.dispose();
+    super.dispose();
   }
 }

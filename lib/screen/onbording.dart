@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:liquid_swipe/liquid_swipe.dart';
-import 'package:shimoa/controller/controllers_app/onbording_controller.dart';
 import 'package:shimoa/core/constant/colors.dart';
+import 'package:shimoa/core/constant/images.dart';
 import 'package:shimoa/core/constant/routs_name.dart';
-import 'package:shimoa/widget/onbording/pagemed.dart';
-import 'package:shimoa/widget/onbording/pages.dart';
+import 'package:shimoa/core/services/services.dart';
+
+const _pages = [
+  (
+    image: AppImage.jesus,
+    title: "الخلاص",
+    body:
+        "خلاص المسيح المقدم للبشرية التي خلقها وسقطت ولا يستطيع أحد أن ينقذها إلا المسيح الفادي."
+  ),
+  (
+    image: AppImage.mosa,
+    title: "قبل الخلاص",
+    body:
+        "يظهر تدبير الخلاص في العهد القديم من خلال الآباء والوصايا والشرائع والذبائح والأنبياء ورموز واضحة للمسيح."
+  ),
+  (
+    image: AppImage.pry,
+    title: "الملكوت",
+    body:
+        "تم إعلان هذا الخلاص واضحًا في العهد الجديد للعالم كله حتى يؤمن به ويتمتع بحياة بعد الموت وسعادة أبدية، فهو مرشد للإنسان يقوده إلى الملكوت."
+  ),
+];
 
 class OnBording extends StatefulWidget {
   const OnBording({super.key});
@@ -15,57 +34,115 @@ class OnBording extends StatefulWidget {
 }
 
 class _OnBordingState extends State<OnBording> {
+  final _controller = PageController();
+  int _page = 0;
+
+  bool get _isLast => _page == _pages.length - 1;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _finish() {
+    Get.find<MyServices>().sharedPref.setString("step", "2");
+    Get.offAllNamed(AppRouts.homeAbn);
+  }
+
+  void _next() => _isLast
+      ? _finish()
+      : _controller.nextPage(
+          duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+
   @override
   Widget build(BuildContext context) {
-    int currentPage = 0;
-    OnBordingControllerImp c = Get.put(OnBordingControllerImp());
     return Scaffold(
-        backgroundColor: AppColor.colorSec,
-        body: LiquidSwipe(
-            onPageChangeCallback: (page) {
-              setState(() {
-                currentPage = page;
-              });
-              print(currentPage);
-              if (currentPage == 3) {
-                Get.offAllNamed(AppRouts.homeAbn);
-              } else {
-                print(currentPage);
-              }
-            },
-            fullTransitionValue: 500,
-            slideIconWidget: const Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white,
+      body: Column(
+        children: [
+          Expanded(
+            child: PageView(
+              controller: _controller,
+              onPageChanged: (i) => setState(() => _page = i),
+              children: [
+                for (final page in _pages)
+                  Column(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(page.image, fit: BoxFit.cover),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.center,
+                                  colors: [AppColor.colorBG, Color(0x0019192D)],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
+                        child: Column(
+                          children: [
+                            Text(page.title,
+                                style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColor.colorTex)),
+                            const SizedBox(height: 12),
+                            Text(page.body,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    height: 1.8,
+                                    color: AppColor.bottom)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
-            enableLoop: false,
-            positionSlideIcon: 0.5,
-            pages: [
-              Container(
-                color: AppColor.name,
-                child: const CustomPage(
-                  image:
-                      "https://lottie.host/ba8e6e94-e073-41a6-bee1-bb6e3c76ecef/S43qQs4Z10.json",
-                  title: "الخلاص",
-                  description:
-                      "خلاص المسيح المقدم للبشرية التى خلقها وسقطت ولا يستطيع أحد أن ينقذها إلا المسيح الفادى",
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: i == _page ? 24 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                      color: i == _page ? AppColor.candle : AppColor.colorSec,
+                      borderRadius: BorderRadius.circular(4)),
                 ),
-              ),
-              Container(color: AppColor.colorSec, child: const PageMed()),
-              Container(
-                color: AppColor.bottom,
-                child: const CustomPage(
-                  image:
-                      "https://lottie.host/b8624c08-4ada-42ab-8d0f-742d1a1faa29/rp4GGRUEVv.json",
-                  title: "الملكوت",
-                  description:
-                      "ثم إعلان هذا الخلاص واضحًا فى العهد الجديد للعالم كله حتى يؤمن به ويتمتع بحياة بعد الموت وسعادة أبدية، فهو مرشد للإنسان يقوده إلى الملكوت.",
+            ],
+          ),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+            child: Row(
+              children: [
+                if (!_isLast) ...[
+                  TextButton(onPressed: _finish, child: const Text("تخطي")),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: FilledButton(
+                      onPressed: _next,
+                      child: Text(_isLast ? "ابدأ الآن" : "التالي")),
                 ),
-              ),
-              Container(
-                color: AppColor.colorBG,
-                child: c.done(),
-              )
-            ]));
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

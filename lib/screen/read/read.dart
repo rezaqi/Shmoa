@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:provider/provider.dart';
 import 'package:shimoa/controller/read/audio_controller.dart';
-import 'package:shimoa/controller/read/read_controller.dart';
-import 'package:shimoa/widget/read/reading.dart';
-import 'package:shimoa/widget/read/title.dart';
+import 'package:shimoa/core/class/show_ad.dart';
+import 'package:shimoa/core/constant/colors.dart';
+import 'package:shimoa/core/services/services.dart';
+import 'package:shimoa/core/utils/arabic_text.dart';
+import 'package:shimoa/data/model/novels_model_f.dart';
+import 'package:shimoa/widget/audio_bar.dart';
 
 class ReadPage extends StatefulWidget {
   const ReadPage({super.key});
@@ -16,92 +17,120 @@ class ReadPage extends StatefulWidget {
 }
 
 class _ReadPageState extends State<ReadPage> {
-  InterstitialAd? _interstitialAd;
+  static const double _minSize = 15, _maxSize = 29, _step = 2;
+
+  final NovelsModelFire novel = Get.arguments["novel"];
+  late final List<StoryPart> _parts = parseStory(novel.story);
+  final _prefs = Get.find<MyServices>().sharedPref;
+  late double _size = _prefs.getDouble("readFontSize") ?? 19;
+  final _progress = ValueNotifier<double>(0);
+  final _ad = AdShow();
 
   @override
   void initState() {
     super.initState();
-    _loadInterstitialAd(); // تحميل الإعلان عند تهيئة الصفحة
-  }
-
-  // دالة لتحميل الإعلان البيني
-  void _loadInterstitialAd() {
-    InterstitialAd.load(
-      adUnitId:
-          "ca-app-pub-7133670066739372/7338803735", // ضع معرف الوحدة الإعلانية هنا
-      request: AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (InterstitialAd ad) {
-          _interstitialAd = ad;
-          print('Interstitial ad loaded successfully.');
-        },
-        onAdFailedToLoad: (LoadAdError error) {
-          print('Failed to load interstitial ad: $error');
-          _interstitialAd = null;
-        },
-      ),
-    );
-  }
-
-  // دالة لعرض الإعلان البيني
-  void _showInterstitialAd() {
-    if (_interstitialAd != null) {
-      _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
-        onAdDismissedFullScreenContent: (InterstitialAd ad) {
-          ad.dispose();
-          _loadInterstitialAd(); // تحميل إعلان جديد عند إغلاق الإعلان الحالي
-        },
-        onAdFailedToShowFullScreenContent: (InterstitialAd ad, AdError error) {
-          print('Failed to show interstitial ad: $error');
-          ad.dispose();
-          _loadInterstitialAd(); // إعادة تحميل إعلان جديد
-        },
-      );
-      _interstitialAd!.show();
-      _interstitialAd = null;
-    } else {
-      print('Interstitial ad is not ready yet.');
-    }
+    _ad.load();
   }
 
   @override
   void dispose() {
-    _interstitialAd?.dispose(); // التخلص من الموارد عند إغلاق الصفحة
+    _ad.dispose();
+    _progress.dispose();
     super.dispose();
+  }
+
+  void _resize(double delta) {
+    setState(() => _size = (_size + delta).clamp(_minSize, _maxSize));
+    _prefs.setDouble("readFontSize", _size);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    final max = n.metrics.maxScrollExtent;
+    _progress.value = max <= 0 ? 1 : (n.metrics.pixels / max).clamp(0, 1);
+    return false;
   }
 
   @override
   Widget build(BuildContext context) {
-    AudioNovelController audioController =
-        Provider.of<AudioNovelController>(context);
-    return WillPopScope(
-      onWillPop: () async {
-        audioController.stop();
-        _showInterstitialAd(); // عرض الإعلان عند الضغط على زر الرجوع
-        return true;
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) return;
+        context.read<AudioNovelController>().stop();
+        _ad.show();
       },
       child: Scaffold(
-        body: GetBuilder<ReadControllerImp>(
-          builder: (readController) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.all(8.sp),
-                child: Scrollbar(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        // هنا يمكنك إضافة باقي عناصر الواجهة
-                        TitleRead(c: readController),
-                        Reading(c: readController),
-                      ],
-                    ),
-                  ),
+        appBar: AppBar(
+          title: Text(novel.title, style: const TextStyle(fontSize: 18)),
+          actions: [
+            IconButton(
+                tooltip: "تصغير الخط",
+                onPressed: _size > _minSize ? () => _resize(-_step) : null,
+                icon: const Icon(Icons.text_decrease)),
+            IconButton(
+                tooltip: "تكبير الخط",
+                onPressed: _size < _maxSize ? () => _resize(_step) : null,
+                icon: const Icon(Icons.text_increase)),
+            const SizedBox(width: 8),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(3),
+            child: ValueListenableBuilder(
+              valueListenable: _progress,
+              builder: (_, value, __) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 3,
+                  backgroundColor: AppColor.surface),
+            ),
+          ),
+        ),
+        bottomNavigationBar:
+            novel.audio.isEmpty ? null : AudioBar(url: novel.audio),
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: Scrollbar(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              itemCount: _parts.length,
+              itemBuilder: (_, i) => Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: _PartView(part: _parts[i], size: _size),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _PartView extends StatelessWidget {
+  final StoryPart part;
+  final double size;
+  const _PartView({required this.part, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (part.heading != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(part.heading!,
+                  style: TextStyle(
+                      fontSize: size + 4,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                      color: AppColor.candle)),
+            ),
+          Text(part.body,
+              style: TextStyle(
+                  fontSize: size, height: 1.9, color: AppColor.colorTex)),
+        ],
       ),
     );
   }

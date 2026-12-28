@@ -10,7 +10,6 @@ class MyServices extends GetxService {
   }
 }
 
-// ignore: non_constant_identifier_names
-InitialServices() async {
+Future<void> initialServices() async {
   await Get.putAsync(() => MyServices().init());
 }

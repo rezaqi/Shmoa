@@ -1,9 +1,1 @@
-enum StatusRequest {
-  loading,
-  success,
-  offline,
-  empty,
-  serverFailure,
-  serverExpection,
-  none
-}
+enum StatusRequest { loading, success, offline, serverFailure }

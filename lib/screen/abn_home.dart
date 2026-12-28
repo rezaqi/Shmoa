@@ -1,141 +1,81 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
-import 'package:lottie/lottie.dart';
-import 'package:shimoa/controller/home/abn_controller.dart';
-import 'package:shimoa/core/constant/colors.dart';
+import 'package:shimoa/controller/library_controller.dart';
+import 'package:shimoa/screen/tabs/home_page.dart';
+import 'package:shimoa/screen/tabs/shelf_page.dart';
+import 'package:shimoa/screen/tabs/stories_page.dart';
 
-class HomeAbn extends StatelessWidget {
+class HomeAbn extends StatefulWidget {
   const HomeAbn({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    Get.put(AbnControllerImp());
-    return GetBuilder<AbnControllerImp>(builder: (abnC) {
-      return Scaffold(
-          body: Stack(
-        alignment: Alignment.center,
-        children: [
-          abnC.listPage.elementAt(abnC.currentPage),
-          Positioned(
-            bottom: 5.h,
-            child: Container(
-              decoration: BoxDecoration(
-                  color: AppColor.colorSec,
-                  borderRadius: BorderRadius.circular(80.r)),
-              height: 70.h,
-              width: 300.w,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  ...List.generate(
-                      abnC.listPage.length,
-                      (i) => CustomAnb(
-                            c: abnC,
-                            current: i,
-                            i: abnC.currentPage == i ? true : false,
-                            icon: abnC.listButton[i]["icon"],
-                            title: abnC.listButton[i]["title"],
-                          ))
-                ],
-              ),
-            ),
-          )
-        ],
-      ));
-    });
-  }
+  State<HomeAbn> createState() => _HomeAbnState();
 }
 
-class CustomAnb extends StatefulWidget {
-  final String icon;
-  final String title;
-  final bool i;
-  final int current;
-  final AbnControllerImp c;
-//final void Function()? ontap;
+class _HomeAbnState extends State<HomeAbn> {
+  int _tab = 0;
 
-  const CustomAnb(
-      {super.key,
-      required this.icon,
-      required this.title,
-      required this.i,
-      required this.c,
-      required this.current});
-
-  @override
-  State<CustomAnb> createState() => _CustomAnbState();
-}
-
-class _CustomAnbState extends State<CustomAnb>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _goTo(int tab) {
+    FocusScope.of(context).unfocus();
+    setState(() => _tab = tab);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        if (_controller.isAnimating || _controller.isCompleted) {
-          _controller.reset();
-        }
-        _controller.forward();
-        widget.c.goToPage(widget.current);
+    return PopScope(
+      // زر الرجوع يعيد إلى الرئيسية أولًا قبل إغلاق التطبيق.
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goTo(0);
       },
-      child: AnimatedContainer(
-        height: 60.h,
-        width: widget.i ? 60.w : 40.w,
-        curve: Curves.linear,
-        duration: Duration(seconds: 1),
-        alignment: Alignment.center,
-        margin: EdgeInsets.symmetric(horizontal: 20.w),
-        decoration: BoxDecoration(
-          borderRadius:
-              widget.i ? BorderRadius.circular(50) : BorderRadius.circular(50),
-          color: widget.i ? AppColor.colorBG : AppColor.colorTex.withOpacity(0),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
           children: [
-            SizedBox(
-                height: widget.i ? 40.h : 30.h,
-                width: widget.i ? 45.w : 40.w,
-                child: Lottie.asset(
-                  widget.icon,
-                  controller: _controller,
-                  onLoaded: (composition) {
-                    _controller..duration = composition.duration;
-                  },
-                )),
+            HomePage(onOpenStories: (category) {
+              Get.find<LibraryController>().setCategory(category);
+              _goTo(1);
+            }),
+            const StoriesPage(),
+            ShelfPage(
+              title: "المفضلة",
+              section: "favorites",
+              icon: Icons.favorite_border,
+              emptyMessage: "اضغط على القلب في صفحة أي قصة لتجدها هنا.",
+              select: (c) => c.favorites,
+            ),
+            ShelfPage(
+              title: "المحفوظات",
+              section: "saved",
+              icon: Icons.bookmark_border,
+              emptyMessage: "احفظ القصص التي تريد قراءتها لاحقًا لتجدها هنا.",
+              select: (c) => c.saved,
+            ),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _goTo,
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: "الرئيسية"),
+            NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                selectedIcon: Icon(Icons.menu_book),
+                label: "القصص"),
+            NavigationDestination(
+                icon: Icon(Icons.favorite_border),
+                selectedIcon: Icon(Icons.favorite),
+                label: "المفضلة"),
+            NavigationDestination(
+                icon: Icon(Icons.bookmark_border),
+                selectedIcon: Icon(Icons.bookmark),
+                label: "المحفوظات"),
           ],
         ),
       ),
     );
   }
 }
-
-
- // Icon(
-            //   icon,
-            //   size: 25,
-            //   color: i ? AppColor.bottom : AppColor.colorTex.withOpacity(0.8),
-            // ),
-            // Text(
-            //   widget.title,
-            //   style: TextStyle(
-            //       color: widget.i
-            //           ? AppColor.bottom
-            //           : AppColor.colorTex.withOpacity(0.8),
-            //       fontSize: 15),
-            // ),

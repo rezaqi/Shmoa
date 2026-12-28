@@ -1,136 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:get/get.dart';
 import 'package:shimoa/core/constant/colors.dart';
+import 'package:shimoa/core/constant/images.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class AboutMe extends StatefulWidget {
+const _links = [
+  (
+    title: "Facebook",
+    icon: FontAwesomeIcons.facebookF,
+    url: "https://www.facebook.com/profile.php?id=100078638467499"
+  ),
+  (
+    title: "TikTok",
+    icon: FontAwesomeIcons.tiktok,
+    url: "https://www.tiktok.com/@rezaqi_adib"
+  ),
+  (
+    title: "YouTube",
+    icon: FontAwesomeIcons.youtube,
+    url: "https://www.youtube.com/channel/UCv8KqR1VgVvCEp41aI6L8hg"
+  ),
+  (
+    title: "Instagram",
+    icon: FontAwesomeIcons.instagram,
+    url: "https://www.instagram.com/rezaqiadib/"
+  ),
+];
+
+class AboutMe extends StatelessWidget {
   const AboutMe({super.key});
 
-  @override
-  State<AboutMe> createState() => _AboutState();
-}
+  Future<void> _open(BuildContext context, String url) async {
+    var opened = false;
+    try {
+      opened =
+          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Link: $e');
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("تعذّر فتح الرابط")));
+    }
+  }
 
-class _AboutState extends State<AboutMe> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AppBar(
-          backgroundColor: AppColor.colorSec,
-          leading: InkWell(
-            onTap: () {
-              Get.back();
-            },
-            child: Icon(
-              Icons.arrow_back_ios_new,
-              color: AppColor.name,
-            ),
-          ),
-        ),
-        backgroundColor: AppColor.colorSec,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
+      appBar: AppBar(title: const Text("عن المطوّر")),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
-              SizedBox(
-                  height: Get.height / 3,
-                  width: Get.width / 1.5,
-                  child: Image.asset("assets/rezaqi.png")),
-              SizedBox(
-                height: 10,
-              ),
-              Text(
-                "Rezeqi Adib",
-                style: TextStyle(
-                    fontFamily: "Monoton",
-                    fontSize: 30,
-                    color: AppColor.colorTex),
-              ),
-              SizedBox(
-                height: 40,
-              ),
-              CustomButtomAbout(
-                  title: "FaceBook",
-                  color: Colors.blueAccent,
-                  icon: FontAwesomeIcons.facebookF,
-                  link:
-                      "https://www.facebook.com/profile.php?id=100078638467499"),
-              CustomButtomAbout(
-                  title: "TikTok",
-                  color: Color.fromARGB(255, 45, 0, 0),
-                  icon: FontAwesomeIcons.tiktok,
-                  link: "https://www.tiktok.com/@rezaqi_adib"),
-              CustomButtomAbout(
-                  title: "Youtube",
-                  color: Colors.redAccent,
-                  icon: FontAwesomeIcons.youtube,
-                  link:
-                      "https://www.youtube.com/channel/UCv8KqR1VgVvCEp41aI6L8hg"),
-              CustomButtomAbout(
-                  title: "Instagram",
-                  color: const Color.fromARGB(255, 250, 78, 135),
-                  icon: FontAwesomeIcons.instagram,
-                  link: "https://www.instagram.com/rezaqiadib/"),
+              Image.asset(AppImage.developer, height: 180),
+              const SizedBox(height: 16),
+              const Text("Rezeqi Adib",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontFamily: "Monoton",
+                      fontSize: 28,
+                      color: AppColor.colorTex)),
+              const SizedBox(height: 28),
+              for (final link in _links)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    onTap: () => _open(context, link.url),
+                    tileColor: AppColor.surface,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    leading: FaIcon(link.icon, color: AppColor.candle),
+                    title: Text(link.title),
+                    trailing: const Icon(Icons.open_in_new,
+                        size: 18, color: AppColor.title),
+                  ),
+                ),
             ],
           ),
-        ));
-  }
-}
-
-class CustomButtomAbout extends StatelessWidget {
-  final String title;
-  final String link;
-  final IconData icon;
-  final Color color;
-  const CustomButtomAbout(
-      {super.key,
-      required this.link,
-      required this.icon,
-      required this.color,
-      required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    void _launchURL() async {
-      final url = Uri.parse(link);
-
-      if (!await launchUrl(url)) {
-        throw Exception('Could not launch $url');
-      }
-    }
-
-    return SizedBox(
-      width: Get.width / 1.8,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: Get.size.height / 20,
-          ),
-          MaterialButton(
-            onPressed: _launchURL,
-            child: Container(
-              width: Get.width / 2.9,
-              margin: EdgeInsets.symmetric(vertical: 10),
-              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(10), right: Radius.circular(20)),
-                  color: color),
-              child: Text(
-                title,
-                style: TextStyle(
-                    fontSize: Get.size.height / 40,
-                    color: AppColor.colorTex,
-                    fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

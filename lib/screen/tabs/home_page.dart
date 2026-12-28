@@ -1,205 +1,124 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
-import 'package:liquid_pull_to_refresh/liquid_pull_to_refresh.dart';
-import 'package:shimoa/controller/home/childdren_controller.dart';
-import 'package:shimoa/controller/home/get_controller.dart';
-import 'package:shimoa/controller/home/messengers_controller.dart';
-import 'package:shimoa/controller/home/prophets_controller.dart';
-import 'package:shimoa/core/class/handling_data_view.dart';
+import 'package:shimoa/controller/library_controller.dart';
 import 'package:shimoa/core/constant/colors.dart';
+import 'package:shimoa/core/constant/images.dart';
 import 'package:shimoa/core/constant/routs_name.dart';
-import 'package:shimoa/widget/custom_search.dart';
-import 'package:shimoa/widget/custom_title.dart';
-import 'package:shimoa/widget/home/child.dart';
-import 'package:shimoa/widget/home/menu.dart';
-import 'package:shimoa/widget/home/messengers.dart';
-import 'package:shimoa/widget/home/popular.dart';
-import 'package:shimoa/widget/home/prophets.dart';
-import 'package:shimoa/widget/home/suggest_lite.dart';
-import 'package:shimoa/widget/home/title_item.dart';
+import 'package:shimoa/data/model/novels_model_f.dart';
+import 'package:shimoa/widget/novel_card.dart';
+import 'package:shimoa/widget/state_view.dart';
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class HomePage extends StatelessWidget {
+  final void Function(NovelCategory category) onOpenStories;
+  const HomePage({super.key, required this.onOpenStories});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            Image.asset(AppImage.logo, height: 34, color: AppColor.candle),
+            const SizedBox(width: 8),
+            const Text("شموع"),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: "عن المطوّر",
+            onPressed: () => Get.toNamed(AppRouts.aboutme),
+            icon: const Icon(Icons.info_outline),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: LibraryView(
+        builder: (c) => RefreshIndicator(
+          onRefresh: c.load,
+          child: ListView(
+            padding: const EdgeInsets.only(top: 8, bottom: 24),
+            children: [
+              if (c.novelOfTheDay case final novel?)
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: AspectRatio(
+                        aspectRatio: 1.45,
+                        child: NovelCard(
+                            novel: novel,
+                            section: "today",
+                            badge: "قصة اليوم",
+                            titleSize: 24),
+                      ),
+                    ),
+                  ),
+                ),
+              _Section(
+                  title: "مقترحات لك",
+                  section: "suggest",
+                  novels: c.suggestions,
+                  onMore: () => onOpenStories(NovelCategory.all)),
+              for (final category in NovelCategory.values.skip(1))
+                _Section(
+                    title: category.label,
+                    section: category.name,
+                    novels: c.byCategory(category).take(8).toList(),
+                    onMore: () => onOpenStories(category)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _HomePageState extends State<HomePage> {
-  double x = 0;
-  double y = 0;
-  double sc = 1;
-  double angel = 0;
-  bool menu = false;
+class _Section extends StatelessWidget {
+  final String title;
+  final String section;
+  final List<NovelsModelFire> novels;
+  final VoidCallback onMore;
+  const _Section(
+      {required this.title,
+      required this.section,
+      required this.novels,
+      required this.onMore});
 
   @override
-  build(BuildContext context) {
-    GetNovelsControllerImp co = Get.put(GetNovelsControllerImp());
-    ChildControllerImp cChild = Get.put(ChildControllerImp());
-    MessengersControllerImp cMessage = Get.put(MessengersControllerImp());
-    ProphetsControllerImp cProphet = Get.put(ProphetsControllerImp());
-    return Scaffold(
-        body: Stack(
+  Widget build(BuildContext context) {
+    if (novels.isEmpty) return const SizedBox.shrink();
+    return Column(
       children: [
-        Menu(
-          ontapSuggest: () {
-            co.goToSuggest();
-          },
-        ),
-        AnimatedScale(
-          scale: sc,
-          duration: Duration(milliseconds: 500),
-          child: AnimatedRotation(
-            alignment: Alignment(x, y),
-            turns: angel,
-            duration: const Duration(milliseconds: 500),
-            child: Container(
-              decoration: BoxDecoration(
-                  color: AppColor.colorBG,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(20.r))),
-              child: GetBuilder<GetNovelsControllerImp>(
-                  builder: (controller) => HandlingDataView(
-                        statusRequest: co.statusRequest,
-                        widget: Padding(
-                            padding: EdgeInsets.only(
-                                top: 5.h, left: 8.w, right: 8.w),
-                            child: LiquidPullToRefresh(
-                              onRefresh: () async {
-                                await co.initialData();
-                                await cChild.initialData();
-                                await cMessage.initialData();
-                              },
-                              backgroundColor: AppColor.colorBG,
-                              color: AppColor.colorSec,
-                              animSpeedFactor: 5,
-                              showChildOpacityTransition: false,
-                              height: 100.h,
-                              child: ListView(
-                                children: [
-                                  CustomTitle(
-                                    icon: menu
-                                        ? Icons.arrow_back_ios_new_rounded
-                                        : Icons.menu,
-                                    ontapMenu: () {
-                                      if (menu == false) {
-                                        setState(() {
-                                          menu = true;
-                                          angel = 0.05.w;
-                                          x = -1.h;
-                                          y = 1.w;
-                                          sc = 1.1;
-                                        });
-                                      } else {
-                                        setState(() {
-                                          menu = false;
-                                          x = 0;
-                                          y = 0;
-                                          angel = 0;
-                                          sc = 1;
-                                        });
-                                      }
-                                    },
-                                    i: controller.isSearch,
-                                    ontap: () {
-                                      controller.onSearch();
-                                    },
-                                    title: "شموع",
-                                    controller: controller.textC,
-                                  ),
-                                  SizedBox(
-                                    height: 30.h,
-                                  ),
-                                  HandlingDataView(
-                                      statusRequest: controller.statusRequest,
-                                      widget: controller.isSearch
-                                          ? CustomSearch(
-                                              c: controller,
-                                            )
-                                          : Column(
-                                              children: [
-                                                const ItemTitle(
-                                                  title:
-                                                      "يمكنك قرائة هذا اليوم",
-                                                  showMore: false,
-                                                ),
-                                                const Popular(),
-                                                SizedBox(
-                                                  height: 40.h,
-                                                ),
-                                                ItemTitle(
-                                                  ontap: () {
-                                                    controller.goToSuggest();
-                                                  },
-                                                  title: "مقترحات",
-                                                  showMore: true,
-                                                ),
-                                                SizedBox(
-                                                  height: 10.h,
-                                                ),
-                                                const Suggest(),
-                                                SizedBox(
-                                                  height: 10.h,
-                                                ),
-                                                ItemTitle(
-                                                  ontap: () {
-                                                    cProphet.goToProphet();
-                                                  },
-                                                  title: "قبل الميلاد",
-                                                  showMore: true,
-                                                ),
-                                                SizedBox(
-                                                  height: 10.h,
-                                                ),
-                                                ProPhetsBit(
-                                                  c: cProphet,
-                                                ),
-                                                SizedBox(
-                                                  height: 10.h,
-                                                ),
-                                                ItemTitle(
-                                                  ontap: () {
-                                                    Get.toNamed(AppRouts.child);
-                                                  },
-                                                  title: "الاطفال",
-                                                  showMore: true,
-                                                ),
-                                                SizedBox(
-                                                  height: 5.h,
-                                                ),
-                                                ChildBit(
-                                                  c: cChild,
-                                                ),
-                                                SizedBox(
-                                                  height: 10.h,
-                                                ),
-                                                ItemTitle(
-                                                  ontap: () {
-                                                    cMessage.goToMes();
-                                                  },
-                                                  title: "الرسل",
-                                                  showMore: true,
-                                                ),
-                                                SizedBox(
-                                                  height: 8.h,
-                                                ),
-                                                MessengersBit(
-                                                  c: cMessage,
-                                                ),
-                                                SizedBox(
-                                                  height: 40.h,
-                                                )
-                                              ],
-                                            ))
-                                ],
-                              ),
-                            )),
-                      )),
-            ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 8, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: AppColor.colorTex)),
+              ),
+              TextButton(onPressed: onMore, child: const Text("عرض الكل")),
+            ],
           ),
-        )
+        ),
+        SizedBox(
+          height: 210,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: novels.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => SizedBox(
+                width: 150,
+                child: NovelCard(novel: novels[i], section: section)),
+          ),
+        ),
       ],
-    ));
+    );
   }
 }

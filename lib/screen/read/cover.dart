@@ -1,113 +1,133 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:liquid_swipe/liquid_swipe.dart';
-import 'package:shimoa/controller/read/read_controller.dart';
 import 'package:shimoa/core/constant/colors.dart';
 import 'package:shimoa/core/constant/routs_name.dart';
+import 'package:shimoa/data/model/novels_model_f.dart';
+import 'package:shimoa/widget/novel_actions.dart';
+import 'package:shimoa/widget/novel_image.dart';
 
-class Novelcover extends StatefulWidget {
-  const Novelcover({super.key});
+class NovelCover extends StatefulWidget {
+  const NovelCover({super.key});
 
   @override
-  State<Novelcover> createState() => _NovelcoverState();
+  State<NovelCover> createState() => _NovelCoverState();
 }
 
-class _NovelcoverState extends State<Novelcover> {
+class _NovelCoverState extends State<NovelCover> {
+  // تُقرأ مرة واحدة: Get.arguments يتغير عند فتح صفحة القراءة فوقها.
+  final NovelsModelFire novel = Get.arguments["novel"];
+  final String hero = Get.arguments["hero"];
+
   @override
   Widget build(BuildContext context) {
-    // get read controller
-    Get.put(ReadControllerImp());
-    // current page
-    int currentPage = 0;
-    // liquid swipe
-    return GetBuilder<ReadControllerImp>(builder: (c) {
-      return LiquidSwipe(
-          onPageChangeCallback: (page) {
-            setState(() {
-              currentPage = page;
-            });
-
-            if (currentPage == 1) {
-              currentPage = 0;
-              Get.offAndToNamed(AppRouts.read,
-                  arguments: {"novel": c.novelsModel});
-            } else {
-              print(currentPage);
-            }
-          },
-          fullTransitionValue: 500,
-          slideIconWidget: Icon(
-            Icons.arrow_forward_ios,
-            color: Colors.white,
-          ),
-          enableLoop: false,
-          positionSlideIcon: 0.5,
-          pages: [
-            Hero(
-              tag: "cover${c.novelsModel.id}",
-              child: Container(
-                height: double.infinity,
-                width: double.infinity,
-                child: Stack(
-                  children: [
-                    Container(
-                        height: double.infinity,
-                        width: double.infinity,
-                        child: CachedNetworkImage(
-                            imageUrl: "${c.novelsModel.image}",
-                            fit: BoxFit.cover)),
-                    Positioned(
-                      right: 10,
-                      top: 40,
-                      child: Material(
-                        color: Colors.black.withOpacity(0),
-                        child: InkWell(
-                          onTap: () {
-                            c.onFav("${c.novelsModel.id}");
-                          },
-                          child: Icon(
-                            Icons.favorite,
-                            color: c.favList == null
-                                ? Colors.white
-                                : c.favList!.contains("${c.novelsModel.id}")
-                                    ? Colors.redAccent
-                                    : Colors.white,
-                            size: Get.size.height / 25,
-                          ),
-                        ),
+    final era = novel.isBeforeChrist ? "ق.م" : "م";
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: MediaQuery.sizeOf(context).height * 0.5,
+            actions: [NovelActions(id: novel.id), const SizedBox(width: 8)],
+            flexibleSpace: FlexibleSpaceBar(
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Hero(tag: hero, child: NovelImage(novel: novel)),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, 0.3, 0.6, 1],
+                        colors: [
+                          Color(0x9919192D),
+                          Color(0x0019192D),
+                          Color(0x0019192D),
+                          AppColor.colorBG,
+                        ],
                       ),
                     ),
-                    Positioned(
-                      right: 10,
-                      top: 80,
-                      child: Material(
-                        color: Colors.black.withOpacity(0),
-                        child: InkWell(
-                            onTap: () {
-                              c.onSaved("${c.novelsModel.id}");
-                            },
-                            child: Icon(
-                              Icons.bookmark,
-                              size: Get.size.height / 25,
-                              color: c.saveList == null
-                                  ? Colors.white
-                                  : c.saveList!.contains("${c.novelsModel.id}")
-                                      ? Colors.black
-                                      : Colors.white,
-                            )),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            Container(
-              height: double.infinity,
-              width: double.infinity,
-              color: AppColor.colorBG,
-            )
-          ]);
-    });
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            sliver: SliverList.list(
+              children: [
+                Text(novel.title,
+                    style: const TextStyle(
+                        fontSize: 28,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: AppColor.colorTex)),
+                if (novel.nickName.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(novel.nickName,
+                        style: const TextStyle(
+                            fontSize: 17, color: AppColor.candle)),
+                  ),
+                if (novel.begin.isNotEmpty || novel.end.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Row(
+                      children: [
+                        if (novel.begin.isNotEmpty)
+                          _Fact("الميلاد", "${novel.begin} $era"),
+                        if (novel.end.isNotEmpty)
+                          _Fact("النياحة", "${novel.end} $era"),
+                      ],
+                    ),
+                  ),
+                if (novel.intro.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Text(novel.intro,
+                        style: const TextStyle(
+                            fontSize: 16, height: 1.8, color: AppColor.bottom)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: FilledButton.icon(
+          onPressed: () =>
+              Get.toNamed(AppRouts.read, arguments: {"novel": novel}),
+          icon: const Icon(Icons.menu_book),
+          label: Text(
+              novel.audio.isEmpty ? "ابدأ القراءة" : "ابدأ القراءة والاستماع"),
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  final String label;
+  final String value;
+  const _Fact(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(fontSize: 14, color: AppColor.title)),
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w600,
+                  color: AppColor.colorTex)),
+        ],
+      ),
+    );
   }
 }

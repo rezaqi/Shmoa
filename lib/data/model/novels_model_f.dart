@@ -1,101 +1,59 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class NovelsModelFire {
-  String? id;
-  String? title;
-  String? nickName;
-  String? intro;
-  String? story;
-  String? audio;
-  String? image;
-  String? begin;
-  String? end;
-  String? BCE;
-  String? child;
-  String? kind;
+  final String id;
+  final String title;
+  final String nickName;
+  final String intro;
+  final String story;
+  final String audio;
+  final String image;
+  final String begin;
+  final String end;
 
-  NovelsModelFire(
-      {this.id,
-      this.title,
-      this.story,
-      this.audio,
-      this.nickName,
-      this.kind,
-      this.intro,
-      this.image,
-      this.end,
-      this.child,
-      this.begin,
-      this.BCE});
+  /// "0" قبل الميلاد، "2" الرسل.
+  final String bce;
 
-  factory NovelsModelFire.fromFirestore(DocumentSnapshot doc) {
-    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+  /// "0" قصص الأطفال.
+  final String child;
+
+  const NovelsModelFire({
+    required this.id,
+    required this.title,
+    this.nickName = '',
+    this.intro = '',
+    this.story = '',
+    this.audio = '',
+    this.image = '',
+    this.begin = '',
+    this.end = '',
+    this.bce = '1',
+    this.child = '1',
+  });
+
+  factory NovelsModelFire.fromFirestore(DocumentSnapshot doc) =>
+      NovelsModelFire.fromMap(
+          doc.id, doc.data() as Map<String, dynamic>? ?? const {});
+
+  factory NovelsModelFire.fromMap(String id, Map<String, dynamic> data) {
+    String read(String key, [String fallback = '']) =>
+        (data[key] ?? fallback).toString().trim();
     return NovelsModelFire(
-        id: doc.id,
-        title: data["title"] ?? "",
-        nickName: data['nickname'] ?? '',
-        story: data["story"] ?? '',
-        audio: data["audio"] ?? "",
-        image: data['image'] ?? '',
-        intro: data['intro'] ?? '',
-        begin: data['begin'] ?? '',
-        end: data['end'] ?? '',
-        BCE: data['BCE'] ?? '1',
-        child: data['child'] ?? '1',
-        kind: data['kind'] ?? '0');
+      id: id,
+      title: read('title'),
+      nickName: read('nickname'),
+      intro: read('intro'),
+      story: read('story'),
+      audio: read('audio'),
+      image: read('image'),
+      begin: read('begin'),
+      end: read('end'),
+      bce: read('BCE', '1'),
+      child: read('child', '1'),
+    );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'title': title,
-      'nickname': nickName,
-      'story': story,
-      'audio': audio,
-      'image': image,
-      "intro": intro,
-      'begin': begin,
-      'end': end,
-      'BCE': BCE,
-      'child': child,
-      'kind': kind,
-    };
-  }
-
-  @override
-  String toString() {
-    return "Novel{id: $id , title: $title}";
-  }
+  bool get isBeforeChrist => bce == '0';
+  bool get isApostle => bce == '2';
+  bool get isForChildren => child == '0';
 }
-
-
-
-// import 'package:cloud_firestore/cloud_firestore.dart';
-
-// class Post {
-//   final String id;
-//   final String title;
-
-//   Post({
-//     required this.id,
-//     required this.title,
-//   });
-
-//   factory Post.fromFirestore(DocumentSnapshot doc) {
-//     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-//     return Post(
-//       id: doc.id,
-//       title: data['title'] ?? '',
-//     );
-//   }
-
-//   Map<String, dynamic> toMap() {
-//     return {
-//       'title': title,
-//     };
-//   }
-
-//   @override
-//   String toString() {
-//     return 'Post{id: $id, title: $title}';
-//   }
-// }
